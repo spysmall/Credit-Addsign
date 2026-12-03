@@ -28,11 +28,12 @@ export async function fetchLeaveHours(
     if (row["ทีม"] !== "Media") continue;
     if (row["สถานะ"] !== "approved") continue;
 
-    // วันเริ่ม is stored as D/M/YYYY (e.g. "19/1/2026"), not ISO
-    const parts = row["วันเริ่ม"]?.split("/") ?? [];
-    if (parts.length < 3) continue;
-    const rowMonth = parseInt(parts[1], 10);
-    const rowYear  = parseInt(parts[2], 10);
+    // วันเริ่ม: "2026-12-04" (the sheet now) or D/M/YYYY like "19/1/2026" (older display format)
+    const start = (row["วันเริ่ม"] ?? "").trim();
+    const iso = start.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    const dmy = start.split("/");
+    const rowYear  = iso ? parseInt(iso[1], 10) : dmy.length >= 3 ? parseInt(dmy[2], 10) : NaN;
+    const rowMonth = iso ? parseInt(iso[2], 10) : dmy.length >= 3 ? parseInt(dmy[1], 10) : NaN;
     if (rowMonth !== month || rowYear !== year) continue;
 
     // deduplicate by leave ID
