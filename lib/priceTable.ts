@@ -41,7 +41,8 @@ export interface PriceItem {
   other?: boolean;
 }
 
-// Sheet columns (0-based): 0 category, 1 code, 2 name, 3 unit, 4 work time, 5..10 credits
+// Sheet columns (0-based): 0 category, 1 code, 2 name, 3 unit, then other columns (Weight, Work Time, …)
+// and six credit columns starting under the "Credit (1 Piece)" heading — found by name, since columns get added.
 const COL_ORDER: RequestTypeKey[] = ["new", "reuse", "addImage", "addVideo", "fixDesign", "fixBrief"];
 
 function oneLine(s: string) {
@@ -55,11 +56,23 @@ function toCredit(raw: string | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** First column of the six credit columns: the cell whose heading starts with "Credit" (5 in the old layout). */
+function creditColumn(rows: string[][]): number {
+  for (const r of rows) {
+    if (/^[MA]\d+$/.test((r[1] ?? "").trim())) break; // headings sit above the first item
+    const i = r.findIndex((c) => /^credit\b/i.test(c.trim()));
+    if (i >= 0) return i;
+  }
+  return 5;
+}
+
 export function parsePriceTable(csv: string): PriceItem[] {
   const items: PriceItem[] = [];
   let category = "";
   let lastName = "";
-  for (const r of parseCSV(csv)) {
+  const rows = parseCSV(csv);
+  const first = creditColumn(rows);
+  for (const r of rows) {
     const code = (r[1] ?? "").trim();
     if (!/^[MA]\d+$/.test(code)) continue;
     if (oneLine(r[0] ?? "")) category = oneLine(r[0]);
@@ -67,7 +80,7 @@ export function parsePriceTable(csv: string): PriceItem[] {
     const name = oneLine(r[2] ?? "") || lastName;
     lastName = name;
     const credits = {} as Record<RequestTypeKey, number | null>;
-    COL_ORDER.forEach((k, i) => { credits[k] = toCredit(r[5 + i]); });
+    COL_ORDER.forEach((k, i) => { credits[k] = toCredit(r[first + i]); });
     if (credits.new === null) continue; // unusable row
     items.push({ code, category, name, unit: oneLine(r[3] ?? ""), credits });
   }
