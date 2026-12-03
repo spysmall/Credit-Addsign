@@ -575,16 +575,22 @@ var SHEETS = {
   dist:      { id: "1b1snrd3X-mM1lhoI_qOgEVX8UG49RKzhTXneFyeW4oY", name: "Credit Distribution" },
   note:      { id: "1b1snrd3X-mM1lhoI_qOgEVX8UG49RKzhTXneFyeW4oY", name: "Note Plan" },
   webTasks:  { id: "1b1snrd3X-mM1lhoI_qOgEVX8UG49RKzhTXneFyeW4oY", name: "Web Tasks" },
-  leave:     { id: "1jIzyt15EL5DaODqTG-e7D2pSWbsqETG6gsq60yhR_zY", name: "leave" },
+  // only the columns lib/sheetLeave.ts reads — reasons and approver notes never leave the sheet
+  leave:     { id: "1jIzyt15EL5DaODqTG-e7D2pSWbsqETG6gsq60yhR_zY", name: "leave",
+               cols: ["เลขที่ใบลา", "ชื่อเล่น", "ทีม", "วันเริ่ม", "จำนวนวัน", "สถานะ"] },
   price:     { id: "1kLSiFsWjUO51agYd3rtpRjviL1S4zO6YYl12tV5zgXE", gid: 338340518 },
 };
 
-// the tab's cells as shown in the sheet ([] when the tab is gone)
+// the tab's cells as shown in the sheet ([] when the tab is gone); a `cols` list keeps only those headings
 function sheetValues_(key) {
   var s = SHEETS[key], ss = SpreadsheetApp.openById(s.id), sh = null;
   if (s.name) sh = ss.getSheetByName(s.name);
   else ss.getSheets().forEach(function (x) { if (x.getSheetId() === s.gid) sh = x; });
-  return sh ? sh.getDataRange().getDisplayValues() : [];
+  var rows = sh ? sh.getDataRange().getDisplayValues() : [];
+  if (!s.cols || rows.length === 0) return rows;
+  var head = rows[0].map(function (h) { return String(h).trim(); });
+  var keep = s.cols.map(function (c) { return head.indexOf(c); }).filter(function (i) { return i >= 0; });
+  return rows.map(function (r) { return keep.map(function (i) { return r[i]; }); });
 }
 
 // every field quoted, like the public gviz CSV the site used to read
